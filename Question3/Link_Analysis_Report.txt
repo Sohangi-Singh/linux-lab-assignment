@@ -1,0 +1,52 @@
+========================================
+FILE SYSTEM AND LINK ANALYSIS REPORT
+========================================
+
+1. INODE NUMBERS OF ALL FILES
+Command: ls -li
+Output:
+22902885 -rw-r--r--  2 sohangisingh  staff  26  3 Jul 02:11 hardlink.txt
+22902885 -rw-r--r--  2 sohangisingh  staff  26  3 Jul 02:11 original.txt
+22902980 lrwxr-xr-x  1 sohangisingh  staff  12  3 Jul 02:11 symlink.txt -> original.txt
+Observation: original.txt and hardlink.txt share the SAME inode number
+(22902885), proving they point to identical data. symlink.txt has a DIFFERENT
+inode (22902980) and shows an arrow pointing to original.txt.
+
+2. COMPARISON: HARD LINK vs SYMBOLIC LINK
+- Hard link: a second name for the same inode/data. Same inode number, and the
+  link count is 2 (shown as "2" after the permissions).
+- Symbolic link: a small separate file that only stores the PATH to the target.
+  Different inode, link count 1, and its type flag is "l" (lrwxr-xr-x).
+Command: stat original.txt hardlink.txt symlink.txt
+Output:
+16777230 22902885 -rw-r--r-- 2 sohangisingh staff 0 26 ... original.txt
+16777230 22902885 -rw-r--r-- 2 sohangisingh staff 0 26 ... hardlink.txt
+16777230 22902980 lrwxr-xr-x 1 sohangisingh staff 0 12 ... symlink.txt
+Observation: stat confirms original.txt and hardlink.txt have identical inode
+22902885 and a link count of 2, while symlink.txt has its own inode 22902980.
+
+3. EFFECT OF DELETING THE ORIGINAL FILE
+Commands: rm original.txt ; cat hardlink.txt ; cat symlink.txt
+Output:
+$ cat hardlink.txt
+This is the original file
+$ cat symlink.txt
+cat: symlink.txt: No such file or directory
+Observation: After deleting original.txt, the hard link STILL displays the
+content because the inode's data survives as long as one name points to it.
+The symbolic link BREAKS because its stored path (original.txt) no longer
+exists.
+
+4. METADATA COLLECTED USING LINUX UTILITIES
+Commands used: ls -li (inode numbers + link counts) and stat (full metadata
+including inode, size, link count, and timestamps).
+Observation: These utilities let me inspect the underlying inode structure that
+the file system uses to track files.
+
+5. CONCLUSIONS
+- A hard link is a direct reference to a file's data (inode) and survives
+  deletion of the original name, because data is only freed when the link
+  count reaches zero.
+- A symbolic link only stores a path to the target and becomes a broken
+  (dangling) link the moment the target is removed.
+- Hard links share the same inode; symbolic links have their own inode.

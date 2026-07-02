@@ -1,0 +1,52 @@
+========================================
+SECURE PROJECT WORKSPACE REPORT
+========================================
+
+1. DIRECTORY STRUCTURE CREATED
+Command: mkdir -p project/docs project/src project/config ; ls -R project
+Output:
+config  docs  src
+
+project/config:
+
+project/docs:
+
+project/src:
+Observation: I created a structured workspace with separate folders for
+documentation (docs), source code (src), and configuration (config).
+
+2. FILE PERMISSIONS BEFORE MODIFICATION
+Command: touch project/docs/report.txt ; ls -l project/docs/report.txt
+Output:
+-rw-r--r--  1 sohangisingh  staff  0  3 Jul 01:54 project/docs/report.txt
+Observation: By default the file was readable by everyone (owner, group, and
+others could read it), which is broader access than a secure file needs.
+
+3. FILE PERMISSIONS AFTER MODIFICATION
+Command: chmod 640 project/docs/report.txt ; ls -l project/docs/report.txt
+Output:
+-rw-r-----  1 sohangisingh  staff  0  3 Jul 01:54 project/docs/report.txt
+Observation: After chmod 640, the owner keeps read+write, the group has
+read-only, and others have no access at all, tightening security.
+
+4. OWNERSHIP DETAILS
+Command: ls -l project/docs/report.txt
+Output:
+-rw-r-----  1 sohangisingh  staff  0  3 Jul 01:54 project/docs/report.txt
+Observation: The file is owned by user "sohangisingh" and group "staff"; these
+determine whose permissions (owner rules vs group rules) apply.
+
+5. UMASK VALUE USED
+Command: umask
+Output:
+022
+Observation: A umask of 022 removes write permission from group and others by
+default, so new files start without those users being able to modify them.
+
+EXPLANATION — HOW PERMISSIONS PROTECT PROJECT DATA
+Linux permissions restrict who can read, change, or run a file based on three
+categories: owner, group, and others. By granting only the minimum access each
+role needs (least privilege), sensitive project files cannot be read or modified
+by unauthorized users. For example, changing report.txt to 640 ensures only the
+owner can edit it and only the project group can read it, protecting the team's
+data from everyone else.

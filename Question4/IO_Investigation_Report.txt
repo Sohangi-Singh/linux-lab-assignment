@@ -1,0 +1,73 @@
+========================================
+FILE ACCESS AND I/O INVESTIGATION REPORT
+========================================
+(Environment: macOS — file descriptors inspected with lsof, since /proc does
+not exist on macOS.)
+
+1. OPEN FILES IDENTIFIED
+Command: lsof -p $$
+Output:
+COMMAND   PID         USER   FD   TYPE DEVICE SIZE/OFF                NODE NAME
+zsh     99918 sohangisingh  cwd    DIR   1,14     1600              267301 /Users/sohangisingh
+zsh     99918 sohangisingh  txt    REG   1,14  1361200 1152921500312522726 /bin/zsh
+zsh     99918 sohangisingh  txt    REG   1,14    81288 1152921500312536081 /usr/share/locale/en_US.UTF-8/LC_COLLATE
+zsh     99918 sohangisingh  txt    REG   1,14   118896 1152921500312525590 /usr/lib/zsh/5.9/zsh/terminfo.so
+zsh     99918 sohangisingh  txt    REG   1,14   118688 1152921500312525578 /usr/lib/zsh/5.9/zsh/regex.so
+zsh     99918 sohangisingh  txt    REG   1,14   134928 1152921500312525580 /usr/lib/zsh/5.9/zsh/rlimits.so
+zsh     99918 sohangisingh  txt    REG   1,14   593088 1152921500312525596 /usr/lib/zsh/5.9/zsh/zle.so
+zsh     99918 sohangisingh  txt    REG   1,14  2289328 1152921500312524539 /usr/lib/dyld
+zsh     99918 sohangisingh    0u   CHR   16,0   0t1849                1287 /dev/ttys000
+zsh     99918 sohangisingh    1u   CHR   16,0   0t1849                1287 /dev/ttys000
+zsh     99918 sohangisingh    2u   CHR   16,0   0t1849                1287 /dev/ttys000
+zsh     99918 sohangisingh   10u   CHR   16,0   0t4454                1287 /dev/ttys000
+Observation: This lists every file my shell process currently has open. Each
+open file is tracked by a numbered file descriptor in the FD column.
+
+2. FILE DESCRIPTOR OBSERVATIONS
+Observation: In the FD column, 0 = standard input (stdin), 1 = standard output
+(stdout), and 2 = standard error (stderr). Every additional open file or
+resource is assigned its own descriptor number.
+
+3. OUTPUT REDIRECTION AND ERROR REDIRECTION
+Commands:
+  echo "hello logging" > output.txt        (stdout to a file)
+  ls /nonexistent_folder 2> error.txt      (stderr to a file)
+  ls /etc /nonexistent > combined.txt 2>&1 (both to one file)
+Output:
+$ cat output.txt
+hello logging
+$ cat error.txt
+ls: /nonexistent_folder: No such file or directory
+$ cat combined.txt
+ls: /nonexistent: No such file or directory
+/etc:
+afpovertcp.cfg
+aliases
+... (full /etc listing) ...
+Observation: ">" sends normal output to a file, "2>" captures only errors, and
+"2>&1" merges the error stream into the same destination as standard output —
+so combined.txt contains BOTH the error line and the /etc listing.
+
+4. RESOURCE LIMITS OBSERVED
+Command: ulimit -a
+Output:
+-t: cpu time (seconds)              unlimited
+-f: file size (blocks)              unlimited
+-d: data seg size (kbytes)          unlimited
+-s: stack size (kbytes)             8176
+-c: core file size (blocks)         0
+-v: address space (kbytes)          unlimited
+-l: locked-in-memory size (kbytes)  unlimited
+-u: processes                       2666
+-n: file descriptors                256
+Observation: The key one for file I/O is "file descriptors = 256", which caps
+how many files a single process may keep open at once.
+
+5. EXPLANATION — HOW LINUX MANAGES FILE I/O
+Linux (and Unix systems like macOS) treat almost everything as a file and give
+each open file a numbered file descriptor. Programs read and write through
+these descriptors rather than touching disk directly. The three standard
+descriptors are stdin (0), stdout (1), and stderr (2), and shell redirection
+( > , 2> , 2>&1 ) reroutes those streams to files instead of the terminal.
+Per-process limits like "file descriptors = 256" (from ulimit) stop any single
+program from exhausting the system's available file handles.

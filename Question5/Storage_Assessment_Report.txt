@@ -1,0 +1,74 @@
+========================================
+STORAGE HEALTH ASSESSMENT REPORT
+========================================
+(Environment: macOS. lsblk is Linux-only, so storage devices were listed with
+diskutil list; df -h, df -i and du behave the same as on Linux.)
+
+1. AVAILABLE STORAGE DEVICES
+Command: diskutil list   (macOS equivalent of Linux lsblk)
+Output:
+/dev/disk0 (internal, physical): *500.3 GB
+   Apple_APFS_ISC   Container disk1   524.3 MB
+   Apple_APFS       Container disk3   494.4 GB
+   Apple_APFS_Recovery Container disk2  5.4 GB
+/dev/disk3 (synthesized, APFS container +494.4 GB):
+   Macintosh HD 12.5 GB | Preboot 14.5 GB | Recovery 2.2 GB |
+   Data 205.0 GB | VM 2.1 GB
+Observation: The machine has one 500.3 GB internal physical disk holding an APFS
+container. Instead of fixed partitions, APFS volumes (Macintosh HD, Data, VM,
+etc.) share the container's free space dynamically.
+
+2. MOUNTED FILE SYSTEMS
+Command: df -h
+Output:
+Filesystem       Size   Used  Avail Capacity  Mounted on
+/dev/disk3s1s1   460Gi  12Gi  239Gi   5%      /
+/dev/disk3s5     460Gi  191Gi 239Gi  45%      /System/Volumes/Data
+/dev/disk3s6     460Gi  2.0Gi 239Gi   1%      /System/Volumes/VM
+/dev/disk3s2     460Gi  13Gi  239Gi   6%      /System/Volumes/Preboot
+(plus smaller system volumes: Update, xarts, iSCPreboot, Hardware)
+Observation: Several volumes are mounted from the same APFS container, so they
+each report the same 460Gi total and share the 239Gi of available space. The
+root (/) is read-only system data and Data holds user files.
+
+3. DISK USAGE STATISTICS
+Command: df -h  and  du -sh ~/*
+Output:
+Root volume (/) : 12Gi used, 5% capacity
+Data volume     : 191Gi used, 45% capacity
+Largest home-folder items (du -sh ~/*):
+   57G  Library
+   19G  Downloads
+   9.5G Desktop
+   3.7G Documents
+   1.7G Movies
+   275M ai-study-companion
+   85M  motivation-app
+Observation: df gives the big-picture used vs available space per volume, while
+du pinpoints which of my folders consume the most (Library, Downloads, and
+Desktop are the largest). Some system folders returned "Operation not permitted"
+because macOS restricts scanning of protected directories.
+
+4. INODE UTILIZATION
+Command: df -i
+Output:
+Filesystem      iused     ifree        %iused  Mounted on
+/dev/disk3s1s1  426703    2511134320   0%      /
+/dev/disk3s5    1834745   2511134320   0%      /System/Volumes/Data
+(all volumes report 0% inode usage with ~2.5 billion inodes free)
+Observation: Inode usage is effectively 0% with billions of inodes free, so the
+file system can create far more files before running out of inodes.
+
+5. STORAGE HEALTH OBSERVATIONS
+Observation: Storage is healthy. The root volume is at 5% and the Data volume at
+45% capacity, leaving ~239Gi free, and inode usage is negligible (0%). There is
+no space or inode pressure, so the machine is well-suited to deploy additional
+workloads.
+
+6. RECOMMENDATIONS FOR IMPROVING STORAGE UTILIZATION
+- Clear the Downloads folder (19G) and review the large Library folder (57G) for
+  old caches that can be removed.
+- Monitor BOTH disk space (df -h) and inode usage (df -i), not just space.
+- Set an alert before any volume passes ~80% capacity.
+- Archive or compress rarely accessed files (Desktop/Documents) to reclaim space.
+- Remove old APFS snapshots, which can silently consume container space.
